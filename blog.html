@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Multi-User Blog Platform</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script crossorigin src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background: #f4f6f8; }
+    header { background: #0066cc; color: #fff; padding: 15px; text-align: center; }
+    .container { max-width: 900px; margin: auto; background: #fff; padding: 20px; border-radius: 8px; }
+    h2 { color: #0066cc; }
+    .post, .comment { border-bottom: 1px solid #ddd; padding: 10px 0; }
+    .actions button { margin-right: 10px; }
+    .auth, .profile { margin-bottom: 20px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const App = () => {
+      const [users, setUsers] = useState(() => JSON.parse(localStorage.getItem("users")) || [
+        { username: "admin", password: "admin123", role: "admin", bio: "I am the site admin." },
+      ]);
+      const [currentUser, setCurrentUser] = useState(() => JSON.parse(localStorage.getItem("currentUser")) || null);
+      const [posts, setPosts] = useState(() => JSON.parse(localStorage.getItem("posts")) || []);
+      const [comments, setComments] = useState(() => JSON.parse(localStorage.getItem("comments")) || []);
+
+      useEffect(() => {
+        localStorage.setItem("users", JSON.stringify(users));
+        localStorage.setItem("currentUser", JSON.stringify(currentUser));
+        localStorage.setItem("posts", JSON.stringify(posts));
+        localStorage.setItem("comments", JSON.stringify(comments));
+      }, [users, currentUser, posts, comments]);
+
+      const login = (username, password) => {
+        const user = users.find(u => u.username === username && u.password === password);
+        if (user) {
+          setCurrentUser(user);
+          alert("Login successful!");
+        } else {
+          alert("Invalid credentials");
+        }
+      };
+
+      const register = (username, password, bio="") => {
+        if (users.find(u => u.username === username)) {
+          alert("User already exists!");
+          return;
+        }
+        const newUser = { username, password, role: "user", bio };
+        setUsers([...users, newUser]);
+        alert("Registration successful! You can now log in.");
+      };
+
+      const logout = () => setCurrentUser(null);
+
+      const createPost = (title, content) => {
+        if (!currentUser) return;
+        const newPost = { id: Date.now(), title, content, author: currentUser.username };
+        setPosts([...posts, newPost]);
+      };
+
+      const deletePost = (id) => {
+        if (!currentUser) return;
+        const post = posts.find(p => p.id === id);
+        if (currentUser.role === "admin" || post.author === currentUser.username) {
+          setPosts(posts.filter(p => p.id !== id));
+          setComments(comments.filter(c => c.postId !== id));
+        } else {
+          alert("Not authorized!");
+        }
+      };
+
+      const addComment = (postId, text) => {
+        if (!currentUser) return;
+        const newComment = { id: Date.now(), postId, text, author: currentUser.username };
+        setComments([...comments, newComment]);
+      };
+
+      const deleteComment = (id, postId) => {
+        const comment = comments.find(c => c.id === id);
+        const post = posts.find(p => p.id === postId);
+        if (currentUser.role === "admin" || comment.author === currentUser.username || post.author === currentUser.username) {
+          setComments(comments.filter(c => c.id !== id));
+        } else {
+          alert("Not authorized!");
+        }
+      };
+
+      return (
+        <div className="container">
+          <header>
+            <h1>Multi-User Blog</h1>
+            {currentUser && <p>Welcome, {currentUser.username} ({currentUser.role})</p>}
+          </header>
+
+          {!currentUser ? (
+            <Auth login={login} register={register} />
+          ) : (
+            <>
+              <button onClick={logout}>Logout</button>
+              <Profile user={currentUser} posts={posts.filter(p => p.author === currentUser.username)} />
+              <NewPost createPost={createPost} />
+              <PostList posts={posts} comments={comments} addComment={addComment} deletePost={deletePost} deleteComment={deleteComment} />
+            </>
+          )}
+        </div>
+      );
+    };
+
+    const Auth = ({ login, register }) => {
+      const [isLogin, setIsLogin] = useState(true);
+      const [username, setUsername] = useState("");
+      const [password, setPassword] = useState("");
+      const [bio, setBio] = useState("");
+
+      const handleSubmit = () => {
+        if (isLogin) {
+          login(username, password);
+        } else {
+          register(username, password, bio);
+        }
+      };
+
+      return (
+        <div className="auth">
+          <h2>{isLogin ? "Login" : "Register"}</h2>
+          <input placeholder="Username" value={username} onChange={e => setUsername(e.target.value)} /><br/>
+          <input type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} /><br/>
+          {!isLogin && <textarea placeholder="Short Bio" value={bio} onChange={e => setBio(e.target.value)} />}
+          <br/>
+          <button onClick={handleSubmit}>{isLogin ? "Login" : "Register"}</button>
+          <p onClick={() => setIsLogin(!isLogin)} style={{cursor:"pointer", color:"#0066cc"}}>
+            {isLogin ? "Need an account? Register" : "Already have an account? Login"}
+          </p>
+        </div>
+      );
+    };
+
+    const Profile = ({ user, posts }) => (
+      <div className="profile">
+        <h2>{user.username}'s Profile</h2>
+        <p>{user.bio}</p>
+        <h3>Your Posts</h3>
+        <ul>
+          {posts.map(p => <li key={p.id}>{p.title}</li>)}
+        </ul>
+      </div>
+    );
+
+    const NewPost = ({ createPost }) => {
+      const [title, setTitle] = useState("");
+      const [content, setContent] = useState("");
+
+      const handleSubmit = () => {
+        createPost(title, content);
+        setTitle(""); setContent("");
+      };
+
+      return (
+        <div>
+          <h2>New Post</h2>
+          <input placeholder="Title" value={title} onChange={e => setTitle(e.target.value)} /><br/>
+          <textarea placeholder="Content" value={content} onChange={e => setContent(e.target.value)} /><br/>
+          <button onClick={handleSubmit}>Publish</button>
+        </div>
+      );
+    };
+
+    const PostList = ({ posts, comments, addComment, deletePost, deleteComment }) => {
+      const [commentText, setCommentText] = useState("");
+
+      return (
+        <div>
+          <h2>All Posts</h2>
+          {posts.map(post => (
+            <div key={post.id} className="post">
+              <h3>{post.title}</h3>
+              <p>{post.content}</p>
+              <small>By {post.author}</small>
+              <div className="actions">
+                <button onClick={() => deletePost(post.id)}>Delete</button>
+              </div>
+              <h4>Comments</h4>
+              {comments.filter(c => c.postId === post.id).map(c => (
+                <div key={c.id} className="comment">
+                  <p>{c.text} <small>- {c.author}</small></p>
+                  <button onClick={() => deleteComment(c.id, post.id)}>Delete</button>
+                </div>
+              ))}
+              <input placeholder="Add a comment" value={commentText} onChange={e => setCommentText(e.target.value)} />
+              <button onClick={() => { addComment(post.id, commentText); setCommentText(""); }}>Comment</button>
+            </div>
+          ))}
+        </div>
+      );
+    };
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>

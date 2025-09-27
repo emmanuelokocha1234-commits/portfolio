@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ShopLite — Product Listing, Cart & Checkout (IndexedDB)</title>
+<style>
+  /* Simple, clean responsive UI */
+  :root{
+    --bg:#0f1724; --card:#0b1220; --muted:#9CA3AF; --accent:#7c3aed; --glass: rgba(255,255,255,0.03);
+    --maxw:1100px;
+  }
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;margin:0;background:linear-gradient(180deg,#071127,#081426);color:#e6eef8}
+  .wrap{max-width:var(--maxw);margin:24px auto;padding:18px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  header h1{margin:0;font-size:20px}
+  .top-actions{display:flex;gap:10px;align-items:center}
+  button{background:var(--accent);border:none;padding:8px 12px;border-radius:8px;color:white;font-weight:600;cursor:pointer}
+  button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);font-weight:600}
+  .grid{display:grid;grid-template-columns:1fr 360px;gap:18px;margin-top:18px}
+  @media (max-width:980px){.grid{grid-template-columns:1fr;}.sidebar{order:-1}}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.03);box-shadow:0 6px 30px rgba(2,6,23,0.6)}
+  .controls{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+  input[type="search"]{padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit}
+  select{padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit}
+  .products{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px}
+  .product{background:rgba(255,255,255,0.02);padding:12px;border-radius:10px;display:flex;flex-direction:column;gap:8px}
+  .product img{width:100%;height:130px;object-fit:cover;border-radius:8px;background:#0b1220}
+  .price{font-weight:700}
+  .muted{color:var(--muted);font-size:13px}
+  .sidebar .cart-item{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+  .qty{display:flex;gap:6px;align-items:center}
+  .qty button{background:transparent;border:1px solid rgba(255,255,255,0.06);color:inherit;padding:4px 8px;border-radius:6px}
+  .total{font-weight:800;font-size:18px;margin-top:8px}
+  form.checkout{display:flex;flex-direction:column;gap:8px}
+  form.checkout input, form.checkout textarea{padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit}
+  .center{display:flex;justify-content:center}
+  .note{font-size:13px;color:var(--muted)}
+  .small{font-size:13px;color:var(--muted)}
+  .admin{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+  .badge{background:rgba(255,255,255,0.03);padding:6px 8px;border-radius:999px;font-size:13px;color:var(--muted)}
+  .order-success{background:linear-gradient(90deg,#0b6a4f,#06b6d4);padding:10px;border-radius:8px;color:white;text-align:center;margin-top:8px}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>ShopLite — Product Listing · Cart · Checkout</h1>
+        <div class="small">Frontend DB: <span class="badge">IndexedDB (persistent)</span></div>
+      </div>
+
+      <div class="top-actions">
+        <button id="seedBtn" title="Seed sample products">Seed sample products</button>
+        <button class="ghost" id="clearDb">Clear DB</button>
+        <button id="viewOrders" class="ghost">View Orders</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Main -->
+      <main>
+        <div class="card">
+          <div class="controls">
+            <input id="search" type="search" placeholder="Search products..." />
+            <select id="categoryFilter"><option value="">All categories</option></select>
+            <select id="sort"><option value="popular">Sort: Popular</option><option value="price-asc">Price ↑</option><option value="price-desc">Price ↓</option></select>
+            <div style="margin-left:auto" class="muted">Products: <span id="count">0</span></div>
+          </div>
+
+          <div class="products" id="productsList" aria-live="polite"></div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h3>Checkout (preview)</h3>
+          <div class="note">Fill in the checkout form in the sidebar to simulate an order. Orders are saved in the frontend DB.</div>
+        </div>
+      </main>
+
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <div class="card">
+          <h3>Cart</h3>
+          <div id="cartList" style="margin-top:10px"></div>
+          <div class="total" id="cartTotal">Total: $0.00</div>
+          <div style="margin-top:10px;display:flex;gap:8px">
+            <button id="checkoutBtn">Go to Checkout</button>
+            <button class="ghost" id="emptyCart">Empty</button>
+          </div>
+
+          <div style="margin-top:14px">
+            <h4 class="small">Quick checkout</h4>
+            <form id="checkoutForm" class="checkout" onsubmit="return false;">
+              <input id="c_name" placeholder="Full name" required />
+              <input id="c_email" placeholder="Email" type="email" required />
+              <input id="c_address" placeholder="Address" required />
+              <textarea id="c_notes" placeholder="Notes (optional)"></textarea>
+              <div style="display:flex;gap:8px">
+                <button id="placeOrder">Place order (simulate)</button>
+                <button class="ghost" id="cancelCheckout">Cancel</button>
+              </div>
+            </form>
+            <div id="orderResult"></div>
+          </div>
+
+          <div class="admin">
+            <button class="ghost" id="exportDb">Export DB (JSON)</button>
+            <button class="ghost" id="importDb">Import DB</button>
+            <input type="file" id="importFile" accept=".json" style="display:none" />
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <div id="ordersModal" style="display:none;margin-top:12px"></div>
+  </div>
+
+<script>
+/* ---------------------------
+ IndexedDB helper (tiny promise wrapper)
+----------------------------*/
+
+const DB_NAME = 'shoplite-db', DB_VER = 1;
+let dbPromise = null;
+
+function openDB(){
+  if(dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if(!db.objectStoreNames.contains('products')){
+        const p = db.createObjectStore('products', { keyPath: 'id' });
+        p.createIndex('category', 'category', { unique:false });
+      }
+      if(!db.objectStoreNames.contains('cart')){
+        db.createObjectStore('cart', { keyPath: 'id' });
+      }
+      if(!db.objectStoreNames.contains('orders')){
+        db.createObjectStore('orders', { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = e => reject(e.target.error);
+  });
+  return dbPromise;
+}
+
+async function idbPut(store, value){
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).put(value);
+    tx.oncomplete = () => res(true);
+    tx.onerror = () => rej(tx.error);
+  });
+}
+async function idbGetAll(store){
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).getAll();
+    req.onsuccess = ()=>res(req.result);
+    req.onerror = ()=>rej(req.error);
+  });
+}
+async function idbGet(store, key){
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).get(key);
+    req.onsuccess = ()=>res(req.result);
+    req.onerror = ()=>rej(req.error);
+  });
+}
+async function idbDelete(store, key){
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).delete(key);
+    tx.oncomplete = ()=>res(true);
+    tx.onerror = ()=>rej(tx.error);
+  });
+}
+async function idbClear(store){
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).clear();
+    tx.oncomplete = ()=>res(true);
+    tx.onerror = ()=>rej(tx.error);
+  });
+}
+
+/* ---------------------------
+ App logic
+----------------------------*/
+const productsListEl = document.getElementById('productsList');
+const countEl = document.getElementById('count');
+const categoryFilter = document.getElementById('categoryFilter');
+const searchEl = document.getElementById('search');
+const sortEl = document.getElementById('sort');
+
+const cartListEl = document.getElementById('cartList');
+const cartTotalEl = document.getElementById('cartTotal');
+const emptyCartBtn = document.getElementById('emptyCart');
+const checkoutForm = document.getElementById('checkoutForm');
+const placeOrderBtn = document.getElementById('placeOrder');
+const orderResult = document.getElementById('orderResult');
+const seedBtn = document.getElementById('seedBtn');
+const clearDbBtn = document.getElementById('clearDb');
+const exportDbBtn = document.getElementById('exportDb');
+const importDbBtn = document.getElementById('importDb');
+const importFile = document.getElementById('importFile');
+const viewOrdersBtn = document.getElementById('viewOrders');
+
+let PRODUCTS = []; // in-memory cache
+let CART = {};     // id -> {id, qty, product}
+
+/* Helpers */
+function currency(n){ return `$${Number(n).toFixed(2)}`; }
+function uid(prefix='id'){ return prefix + Math.random().toString(36).slice(2,9); }
+
+/* Seed sample products */
+const SAMPLE_PRODUCTS = [
+  { id: 'p1', title: 'Minimal Sneakers', price: 59.99, category: 'Shoes', description: 'Clean, minimal sneakers for everyday wear.', image: 'IMG-20250617-WA0005.jpg' },
+  { id: 'p2', title: 'Traveler Backpack', price: 89.00, category: 'Bags', description: 'Water-resistant backpack with laptop compartment.', image: 'WhatsApp Image 2025-09-26 at 15.51.13.jpeg' },
+  { id: 'p3', title: 'Noise-cancel Headphones', price: 129.99, category: 'Audio', description: 'Comfortable headphones with powerful bass.', image: 'https://via.placeholder.com/400x250?text=Headphones' },
+  { id: 'p4', title: 'Smart Watch', price: 199.00, category: 'Wearables', description: 'Track health metrics and notifications.', image: 'https://via.placeholder.com/400x250?text=Smart+Watch' },
+  { id: 'p5', title: 'Desk Lamp', price: 29.50, category: 'Home', description: 'Adjustable LED desk lamp with warm/cool light.', image: 'https://via.placeholder.com/400x250?text=Lamp' },
+  { id: 'p6', title: 'E-commerce Demo Kit', price: 0.00, category: 'Example', description: 'Starter kit for merchants', image: 'https://via.placeholder.com/400x250?text=Demo+Kit' }
+];
+
+async function seedProducts(){
+  for(const p of SAMPLE_PRODUCTS){
+    await idbPut('products', p);
+  }
+  await refreshProducts();
+  alert('Seeded sample products to IndexedDB');
+}
+
+/* Load products from DB */
+async function refreshProducts(){
+  const list = await idbGetAll('products');
+  PRODUCTS = list.sort((a,b)=> (a.title > b.title?1:-1));
+  renderCategoryOptions();
+  renderProducts();
+  loadCartFromDb();
+}
+
+/* Render categories for filter */
+function renderCategoryOptions(){
+  const cats = [''].concat([...new Set(PRODUCTS.map(p=>p.category))]);
+  categoryFilter.innerHTML = '<option value="">All categories</option>';
+  cats.slice(1).forEach(c => {
+    const opt = document.createElement('option'); opt.value = c; opt.textContent = c; categoryFilter.appendChild(opt);
+  });
+}
+
+/* Render products based on filters */
+function renderProducts(){
+  const q = (searchEl.value || '').toLowerCase();
+  const cat = categoryFilter.value;
+  let items = PRODUCTS.filter(p=>{
+    if(cat && p.category !== cat) return false;
+    if(!q) return true;
+    return p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || p.tech?.join(' ').toLowerCase().includes(q);
+  });
+  const sortv = sortEl.value;
+  if(sortv === 'price-asc') items = items.sort((a,b)=>a.price-b.price);
+  if(sortv === 'price-desc') items = items.sort((a,b)=>b.price-a.price);
+  productsListEl.innerHTML = '';
+  items.forEach(p=>{
+    const el = document.createElement('div'); el.className='product';
+    el.innerHTML = `
+      <img src="${p.image || 'https://via.placeholder.com/400x250?text=No+Image'}" alt="${p.title}">
+      <div style="flex:1">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><strong>${p.title}</strong> <div class="muted">${p.category}</div></div>
+          <div class="price">${currency(p.price)}</div>
+        </div>
+        <div class="muted" style="margin-top:8px">${p.description || ''}</div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="addBtn" data-id="${p.id}">Add to cart</button>
+          <button class="ghost viewBtn" data-id="${p.id}">View</button>
+        </div>
+      </div>`;
+    productsListEl.appendChild(el);
+  });
+  countEl.textContent = items.length;
+  // bind events
+  document.querySelectorAll('.addBtn').forEach(b=>b.onclick = ()=>addToCart(b.dataset.id));
+  document.querySelectorAll('.viewBtn').forEach(b=> viewProduct(b.dataset.id));
+}
+
+/* Cart logic (in-memory mirror + persisted) */
+async function loadCartFromDb(){
+  const items = await idbGetAll('cart');
+  CART = {};
+  items.forEach(it => CART[it.id] = it);
+  renderCart();
+}
+
+async function saveCartItem(item){
+  await idbPut('cart', item);
+}
+
+async function removeCartItem(id){
+  await idbDelete('cart', id);
+}
+
+async function addToCart(productId, qty=1){
+  const prod = PRODUCTS.find(p=>p.id === productId);
+  if(!prod) return alert('Product not found');
+  if(CART[productId]){
+    CART[productId].qty += qty;
+  } else {
+    CART[productId] = { id: productId, qty, product: prod };
+  }
+  await saveCartItem(CART[productId]);
+  renderCart();
+}
+
+async function changeQty(productId, newQty){
+  if(newQty <= 0){ await removeCartItem(productId); delete CART[productId]; }
+  else { CART[productId].qty = newQty; await saveCartItem(CART[productId]); }
+  renderCart();
+}
+
+async function emptyCart(){
+  await idbClear('cart');
+  CART = {};
+  renderCart();
+}
+
+function renderCart(){
+  cartListEl.innerHTML = '';
+  const ids = Object.keys(CART);
+  if(ids.length === 0){ cartListEl.innerHTML = '<div class="muted">Cart is empty</div>'; cartTotalEl.textContent = 'Total: $0.00'; return; }
+  let total = 0;
+  ids.forEach(id=>{
+    const it = CART[id];
+    const p = it.product;
+    const row = document.createElement('div'); row.className = 'cart-item';
+    row.innerHTML = `
+      <img src="${p.image}" alt="${p.title}" style="width:64px;height:48px;object-fit:cover;border-radius:6px">
+      <div style="flex:1">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><strong>${p.title}</strong><div class="muted" style="font-size:13px">${currency(p.price)}</div></div>
+          <div class="muted small">${currency(p.price * it.qty)}</div>
+        </div>
+        <div class="qty" style="margin-top:8px">
+          <button data-id="${id}" class="minus">-</button>
+          <div style="padding:6px 10px;background:rgba(255,255,255,0.02);border-radius:6px">${it.qty}</div>
+          <button data-id="${id}" class="plus">+</button>
+          <button data-id="${id}" class="ghost remove" style="margin-left:auto">Remove</button>
+        </div>
+      </div>
+    `;
+    cartListEl.appendChild(row);
+    total += p.price * it.qty;
+  });
+  cartTotalEl.textContent = `Total: ${currency(total)}`;
+  // bind qty buttons
+  cartListEl.querySelectorAll('.plus').forEach(b=>{
+    b.onclick = async ()=> { const id=b.dataset.id; await changeQty(id, CART[id].qty + 1); }
+  });
+  cartListEl.querySelectorAll('.minus').forEach(b=>{
+    b.onclick = async ()=> { const id=b.dataset.id; await changeQty(id, CART[id].qty - 1); }
+  });
+  cartListEl.querySelectorAll('.remove').forEach(b=>{
+    b.onclick = async ()=> { const id=b.dataset.id; await removeCartItem(id); delete CART[id]; renderCart(); }
+  });
+}
+
+/* Product view (modal-lite) */
+function viewProduct(id){
+  const p = PRODUCTS.find(x=>x.id===id);
+  if(!p) return;
+  const dlg = document.createElement('div');
+  dlg.className='card';
+  dlg.style.position='fixed'; dlg.style.left='50%'; dlg.style.top='50%'; dlg.style.transform='translate(-50%,-50%)'; dlg.style.zIndex=9999; dlg.style.width='90%'; dlg.style.maxWidth='700px';
+  dlg.innerHTML = `<div style="display:flex;gap:12px"><img src="${p.image}" alt="" style="width:220px;height:140px;object-fit:cover;border-radius:8px"><div style="flex:1">
+    <h3>${p.title} <span class="muted">${currency(p.price)}</span></h3>
+    <div class="muted">${p.category}</div>
+    <p style="margin-top:8px">${p.description || ''}</p>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button id="dlgAdd">Add to cart</button>
+      <button class="ghost" id="dlgClose">Close</button>
+    </div>
+  </div></div>`;
+  document.body.appendChild(dlg);
+  dlg.querySelector('#dlgClose').onclick = ()=>dlg.remove();
+  dlg.querySelector('#dlgAdd').onclick = async ()=>{
+    await addToCart(id,1);
+    dlg.remove();
+    window.scrollTo({top:0,behavior:'smooth'});
+  };
+}
+
+/* Checkout & Orders */
+async function placeOrder(){
+  const ids = Object.keys(CART);
+  if(ids.length===0) return alert('Cart is empty');
+  const name = document.getElementById('c_name').value.trim();
+  const email = document.getElementById('c_email').value.trim();
+  const address = document.getElementById('c_address').value.trim();
+  const notes = document.getElementById('c_notes').value.trim();
+  if(!name || !email || !address) return alert('Please fill name, email, and address');
+  // build order
+  let items = ids.map(id => {
+    const it = CART[id];
+    return { productId: it.product.id, title: it.product.title, qty: it.qty, price: it.product.price };
+  });
+  const total = items.reduce((s,i)=>s + i.qty*i.price, 0);
+  const order = { id: uid('order_'), name, email, address, notes, items, total, createdAt: new Date().toISOString() };
+  await idbPut('orders', order);
+  // clear cart
+  await idbClear('cart'); CART = {}; renderCart();
+  // clear form
+  checkoutForm.reset();
+  orderResult.innerHTML = `<div class='order-success'>Order placed! ID: <strong>${order.id}</strong> — Total ${currency(total)}</div>`;
+}
+
+/* Orders viewer */
+async function showOrders(){
+  const all = await idbGetAll('orders');
+  const box = document.getElementById('ordersModal');
+  box.innerHTML = '';
+  const wrapper = document.createElement('div'); wrapper.className='card';
+  wrapper.innerHTML = `<h3>Orders (${all.length})</h3>`;
+  if(all.length===0){ wrapper.innerHTML += '<div class="muted">No orders yet.</div>'; box.appendChild(wrapper); box.style.display='block'; return; }
+  all.forEach(o=>{
+    const odiv = document.createElement('div');
+    odiv.style.borderTop='1px solid rgba(255,255,255,0.03)'; odiv.style.paddingTop='8px'; odiv.style.marginTop='8px';
+    odiv.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>${o.name}</strong> — ${o.email}</div><div class="muted">${new Date(o.createdAt).toLocaleString()}</div></div>
+      <div class="muted">ID: ${o.id} — Total: ${currency(o.total)}</div>
+      <ul style="margin-top:6px">${o.items.map(i=>`<li>${i.qty} × ${i.title} — ${currency(i.price)}</li>`).join('')}</ul>`;
+    wrapper.appendChild(odiv);
+  });
+  box.appendChild(wrapper);
+  box.style.display='block';
+}
+
+/* Export / Import DB */
+async function exportDb(){
+  const products = await idbGetAll('products');
+  const cart = await idbGetAll('cart');
+  const orders = await idbGetAll('orders');
+  const payload = { products, cart, orders, exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'shoplite-export.json'; a.click();
+  URL.revokeObjectURL(url);
+}
+function importDbFile(file){
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    try{
+      const data = JSON.parse(e.target.result);
+      if(data.products) for(const p of data.products) await idbPut('products', p);
+      if(data.cart) for(const c of data.cart) await idbPut('cart', c);
+      if(data.orders) for(const o of data.orders) await idbPut('orders', o);
+      await refreshProducts();
+      alert('Imported DB JSON into IndexedDB');
+    }catch(err){ alert('Import failed: ' + err.message) }
+  };
+  reader.readAsText(file);
+}
+
+/* Clear DB entirely (useful for dev) */
+async function clearDb(){
+  await idbClear('products');
+  await idbClear('cart');
+  await idbClear('orders');
+  PRODUCTS=[]; CART={};
+  renderProducts(); renderCart();
+  alert('Cleared DB stores');
+}
+
+/* Bind UI */
+searchEl.addEventListener('input', renderProducts);
+categoryFilter.addEventListener('change', renderProducts);
+sortEl.addEventListener('change', renderProducts);
+
+emptyCartBtn.onclick = ()=>{ if(confirm('Empty cart?')) emptyCart(); };
+seedBtn.onclick = ()=> seedProducts();
+clearDbBtn.onclick = ()=>{ if(confirm('Clear entire DB?')) clearDb(); };
+placeOrderBtn.onclick = placeOrder;
+
+exportDbBtn.onclick = exportDb;
+importDbBtn.onclick = ()=> importFile.click();
+importFile.onchange = (e)=> { if(e.target.files[0]) importDbFile(e.target.files[0]); };
+
+viewOrdersBtn.onclick = ()=> showOrders();
+
+/* init */
+(async function init(){
+  await openDB();
+  await refreshProducts();
+  // seed automatically if empty (friendly)
+  const prodCount = (await idbGetAll('products')).length;
+  if(prodCount === 0) {
+    // seed sample so site is usable immediately
+    for(const p of SAMPLE_PRODUCTS) await idbPut('products', p);
+    await refreshProducts();
+  }
+})();
+
+</script>
+</body>
+</html>

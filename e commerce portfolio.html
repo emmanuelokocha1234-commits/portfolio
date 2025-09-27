@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nuel's E-commerce Portfolio</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f9f9f9;
+      color: #333;
+    }
+    header {
+      background: url('./assets/images/hero-bg.jpg') no-repeat center center/cover;
+      color: #fff;
+      text-align: center;
+      padding: 100px 20px;
+      position: relative;
+    }
+    header::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 0;
+    }
+    header h1, header p {
+      position: relative;
+      z-index: 1;
+    }
+    section {
+      max-width: 1000px;
+      margin: auto;
+      padding: 60px 20px;
+    }
+    h2 {
+      margin-bottom: 20px;
+      border-bottom: 2px solid #0066cc;
+      display: inline-block;
+      padding-bottom: 5px;
+    }
+    .screenshots {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+      margin-top: 20px;
+    }
+    .screenshots img {
+      width: 100%;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(86, 5, 236, 0.2);
+      transition: transform 0.3s;
+      cursor: pointer;
+    }
+    .screenshots img:hover {
+      transform: scale(1.05);
+    }
+    .links a {
+      display: inline-block;
+      margin: 10px 15px 0 0;
+      padding: 10px 15px;
+      border-radius: 5px;
+      background: #0066cc;
+      color: #fff;
+      text-decoration: none;
+      transition: background 0.3s;
+    }
+    .links a:hover {
+      background: #004a99;
+    }
+    footer {
+      text-align: center;
+      background: #222;
+      color: #fff;
+      padding: 20px;
+      margin-top: 40px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Nuel's E-commerce Website</h1>
+    <p>A modern shopping experience: product listing, cart, and checkout.</p>
+  </header>
+
+  <section>
+    <h2>Overview</h2>
+    <p>
+      This project demonstrates a fully functional e-commerce web application with a strong emphasis on 
+      <strong>user experience (UX)</strong> and <strong>API design</strong>. It simulates an online store 
+      where users can browse products, add items to a shopping cart, and complete a checkout process.
+    </p>
+  </section>
+
+  <section>
+    <h2>Features</h2>
+    <ul>
+      <li>Dynamic <strong>Product Listing</strong> with search and filtering.</li>
+      <li><strong>Shopping Cart</strong> with real-time updates and price calculations.</li>
+      <li><strong>Checkout Simulation</strong> with form validation and order summary.</li>
+      <li>Responsive design for desktop and mobile devices.</li>
+      <li>Frontend data persistence using <code>LocalStorage</code> API.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Screenshots</h2>
+    <div class="screenshots">
+      <img src="./assets/images/product-listing.png" alt="Product Listing Page" />
+      <img src="./assets/images/cart.png" alt="Cart Page" />
+      <img src="./assets/images/checkout.png" alt="Checkout Page" />
+    </div>
+  </section>
+
+  <section>
+    <h2>Tech Stack</h2>
+    <ul>
+      <li>Frontend: <strong>HTML, CSS, JavaScript, React</strong></li>
+      <li>State Management: <strong>React Hooks + LocalStorage</strong></li>
+      <li>API: <strong>Mock API / JSON Server</strong></li>
+      <li>Version Control: <strong>Git & GitHub</strong></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Live Demo & Source Code</h2>
+    <div class="links">
+      <a href="file:///C:/Users/user/Desktop/LORD%20ZORO/food%20cart.html" target="_blank">🔗 Live Demo</a>
+      <a href="https://github.com/your-repo-link" target="_blank">💻 Source Code</a>
+    </div>
+  </section>
+
+  <footer>
+    <p>© 2025 Nuel Okocha | Built with ❤️</p>
+  </footer>
+</body>
+</html>
